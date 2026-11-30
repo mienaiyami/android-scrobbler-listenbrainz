@@ -20,6 +20,7 @@ Calls from this client are one at a time, with at least a second between them.
 | `GET /1/validate-token` | Before loading recent listens, to learn `user_name`. |
 | `GET /1/user/{user_name}/listens?count=10` | When the screen asks to refresh. There is no poll loop. |
 | `GET /1/user/{user_name}/playing-now` | While the screen is open with "Show other devices" on, or while "Show other devices in the notification" is on. A now-playing whose `submission_client` is this app is hidden. The screen button fetches once without starting that repeat. |
+| `POST /1/feedback/recording-feedback` | Love or Hate for the current track, from the screen or the notification, and for the other-device now-playing from the screen. |
 
 `listened_at` is unix seconds for the start of the play. Now-playing omits it. Empty optional fields are left out. Client names are included only while "Send player and client names" is on. `media_player` is `Poweramp`. `submission_client` is `mienaiyami listenbrainz`.
 

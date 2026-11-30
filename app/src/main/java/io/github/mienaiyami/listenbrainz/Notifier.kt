@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import io.github.mienaiyami.listenbrainz.listen.Playback
 import io.github.mienaiyami.listenbrainz.listen.RuleSettings
 
 /**
@@ -32,26 +33,42 @@ class Notifier(private val context: Context) {
         return builder(
             context.getString(R.string.app_name),
             context.getString(R.string.status_waiting),
+            rateCurrent = false,
         ).build()
     }
 
     /** Notification for [snapshot] using the live rules. */
     fun build(snapshot: LiveSnapshot, settings: RuleSettings): Notification {
         val elapsed = SystemClock.elapsedRealtime()
-        val title = StatusText.title(context, snapshot.session)
-        val body = StatusText.body(context, snapshot.session, settings, elapsed)
-        val http = snapshot.lastHttp
+        val title = StatusText.title(context, snapshot.session, snapshot.playback)
+        val body = StatusText.body(
+            context,
+            snapshot.session,
+            snapshot.playback,
+            settings,
+            elapsed,
+            snapshot.tokenMissing,
+        )
+        val http = StatusText.serverResult(context, snapshot.lastHttp)
+        val labeledHttp = if (http.isBlank()) "" else context.getString(R.string.http_last, http)
         val elsewhere = if (snapshot.elsewhereInNotification) {
             StatusText.elsewhereNotification(context, snapshot.elsewhere)
         } else {
             ""
         }
-        val text = listOf(body, elsewhere, http).filter { it.isNotBlank() }.joinToString("\n")
-        return builder(title, text).build()
+        val text = listOf(body, elsewhere, labeledHttp).filter { it.isNotBlank() }.joinToString("\n")
+        return builder(title, text, canRateCurrent(snapshot)).build()
     }
 
-    private fun builder(title: String, text: String): NotificationCompat.Builder {
-        return NotificationCompat.Builder(context, CHANNEL_ID)
+    /** Love and hate apply to the track in this notification, which is the phone's current play. */
+    private fun canRateCurrent(snapshot: LiveSnapshot): Boolean {
+        val playing = snapshot.playback == Playback.Playing || snapshot.playback == Playback.Paused
+        val recordingId = snapshot.session?.facts?.tags?.recordingMbid.orEmpty()
+        return playing && recordingId.isNotBlank() && !snapshot.tokenMissing
+    }
+
+    private fun builder(title: String, text: String, rateCurrent: Boolean): NotificationCompat.Builder {
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.baseline_book)
             .setContentTitle(title)
             .setContentText(text)
@@ -59,8 +76,23 @@ class Notifier(private val context: Context) {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent())
-            .addAction(0, context.getString(R.string.action_skip), serviceIntent(ScrobbleService.ACTION_SKIP, REQUEST_SKIP))
-            .addAction(0, context.getString(R.string.action_quit), serviceIntent(ScrobbleService.ACTION_QUIT, REQUEST_QUIT))
+        if (rateCurrent) {
+            notification.addAction(
+                R.drawable.ic_love,
+                context.getString(R.string.feedback_love),
+                feedbackIntent(1, REQUEST_LOVE),
+            )
+            notification.addAction(
+                R.drawable.ic_hate,
+                context.getString(R.string.feedback_hate),
+                feedbackIntent(-1, REQUEST_HATE),
+            )
+        }
+        notification.addAction(0, context.getString(R.string.action_skip), serviceIntent(ScrobbleService.ACTION_SKIP, REQUEST_SKIP))
+        if (!rateCurrent) {
+            notification.addAction(0, context.getString(R.string.action_quit), serviceIntent(ScrobbleService.ACTION_QUIT, REQUEST_QUIT))
+        }
+        return notification
     }
 
     private fun openIntent(): PendingIntent {
@@ -73,11 +105,21 @@ class Notifier(private val context: Context) {
         return PendingIntent.getService(context, requestCode, intent, FLAGS)
     }
 
+    private fun feedbackIntent(score: Int, requestCode: Int): PendingIntent {
+        val intent = Intent(context, ScrobbleService::class.java)
+            .setAction(ScrobbleService.ACTION_FEEDBACK)
+            .putExtra(ScrobbleService.EXTRA_SCORE, score)
+            .putExtra(ScrobbleService.EXTRA_TARGET, ScrobbleService.TARGET_CURRENT)
+        return PendingIntent.getService(context, requestCode, intent, FLAGS)
+    }
+
     companion object {
         const val CHANNEL_ID = "scrobble"
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         private const val REQUEST_OPEN = 1
         private const val REQUEST_SKIP = 2
         private const val REQUEST_QUIT = 3
+        private const val REQUEST_LOVE = 4
+        private const val REQUEST_HATE = 5
     }
 }

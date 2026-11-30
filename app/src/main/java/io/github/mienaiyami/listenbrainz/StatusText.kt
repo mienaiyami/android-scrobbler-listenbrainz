@@ -5,6 +5,7 @@ import android.os.SystemClock
 import io.github.mienaiyami.listenbrainz.listen.Decision
 import io.github.mienaiyami.listenbrainz.listen.PlaySession
 import io.github.mienaiyami.listenbrainz.listen.Playback
+import io.github.mienaiyami.listenbrainz.listen.ReadTags
 import io.github.mienaiyami.listenbrainz.listen.RemotePlay
 import io.github.mienaiyami.listenbrainz.listen.RuleSettings
 import io.github.mienaiyami.listenbrainz.listen.SkipReason
@@ -25,6 +26,7 @@ data class LiveSnapshot(
     val startError: String = "",
     val elsewhere: RemotePlay? = null,
     val elsewhereInNotification: Boolean = false,
+    val tokenMissing: Boolean = false,
 )
 
 /**
@@ -32,9 +34,12 @@ data class LiveSnapshot(
  * The token is never included.
  */
 object StatusText {
-    /** Notification title. Falls back to the app name when the play has no names yet. */
-    fun title(context: Context, session: PlaySession?): String {
-        if (session == null) {
+    /**
+     * Notification title.
+     * A track is shown only while [playback] is playing. A stopped or missing player must not keep the last title.
+     */
+    fun title(context: Context, session: PlaySession?, playback: Playback): String {
+        if (session == null || playback != Playback.Playing) {
             return context.getString(R.string.app_name)
         }
         val artist = artistName(session.facts)
@@ -49,9 +54,24 @@ object StatusText {
     fun body(
         context: Context,
         session: PlaySession?,
+        playback: Playback,
         settings: RuleSettings,
         elapsedMs: Long,
+        tokenMissing: Boolean,
     ): String {
+        if (tokenMissing) {
+            return context.getString(R.string.token_required)
+        }
+        if (playback == Playback.Paused && session != null) {
+            return context.getString(
+                R.string.status_paused,
+                artistName(session.facts),
+                trackName(session.facts),
+            )
+        }
+        if (session == null || playback == Playback.Stopped || playback == Playback.Unknown) {
+            return context.getString(R.string.status_waiting)
+        }
         val choice = decision(session, elapsedMs, settings)
         val main = when (choice) {
             Decision.Idle -> context.getString(R.string.status_waiting)
@@ -85,6 +105,36 @@ object StatusText {
             return context.getString(R.string.elsewhere_none)
         }
         return elsewhereTrack(context, play)
+    }
+
+    /**
+     * Plain-language result for a ListenBrainz response stored as a status code or a short failure.
+     * Phrases that are already written for the screen are returned unchanged.
+     */
+    fun serverResult(context: Context, raw: String): String {
+        val text = raw.trim()
+        if (text.isEmpty()) {
+            return ""
+        }
+        if (text == "200" || text.startsWith("200")) {
+            return context.getString(R.string.http_accepted)
+        }
+        if (text.startsWith("cached:", ignoreCase = true)) {
+            return context.getString(R.string.http_cached)
+        }
+        if (text.startsWith("401")) {
+            return context.getString(R.string.http_unauthorized)
+        }
+        if (text.startsWith("429")) {
+            return context.getString(R.string.http_rate)
+        }
+        if (text.startsWith("5")) {
+            return context.getString(R.string.http_unavailable)
+        }
+        if (text.startsWith("4")) {
+            return context.getString(R.string.http_rejected)
+        }
+        return text
     }
 
     /** Notification line. Empty when there is no other-device now-playing. */
@@ -122,7 +172,10 @@ object StatusText {
             context.getString(R.string.debug_title, facts?.let { trackName(it) }.orEmpty()),
             context.getString(R.string.debug_release, facts?.let { releaseName(it) }.orEmpty()),
             context.getString(R.string.debug_path, facts?.path.orEmpty()),
-            context.getString(R.string.debug_decision, body(context, session, settings, elapsed)),
+            context.getString(
+                R.string.debug_decision,
+                body(context, session, snapshot.playback, settings, elapsed, snapshot.tokenMissing),
+            ),
             context.getString(R.string.debug_played, played),
             context.getString(R.string.debug_target, target),
             context.getString(R.string.debug_genre, facts?.tags?.genres?.joinToString(", ").orEmpty()),
@@ -130,6 +183,8 @@ object StatusText {
                 R.string.debug_genre_known,
                 if (facts?.tags?.opened == true) yes else no,
             ),
+            context.getString(R.string.debug_recording, facts?.tags?.recordingMbid.orEmpty()),
+            context.getString(R.string.debug_tag_read, tagReadDetail(facts?.tags)),
             context.getString(R.string.debug_http, snapshot.lastHttp),
             context.getString(R.string.debug_cached, snapshot.cachedCount),
             context.getString(R.string.debug_listened_at, session?.listenedAtEpochSec?.toString() ?: "-"),
@@ -137,6 +192,23 @@ object StatusText {
             context.getString(R.string.debug_stream, if (facts?.stream == true) yes else no),
             context.getString(R.string.debug_failed, if (facts?.failed == true) yes else no),
         ).joinToString("\n")
+    }
+
+    /** Why the file tags are missing, or that the file opened. Kept for the clipboard, not the token. */
+    private fun tagReadDetail(tags: ReadTags?): String {
+        if (tags == null) {
+            return "-"
+        }
+        if (tags.failure.isNotBlank()) {
+            return tags.failure
+        }
+        if (tags.opened) {
+            return "opened"
+        }
+        if (tags.attempted) {
+            return "attempted, no detail"
+        }
+        return "not read yet"
     }
 
     private fun skip(context: Context, reason: SkipReason): String {

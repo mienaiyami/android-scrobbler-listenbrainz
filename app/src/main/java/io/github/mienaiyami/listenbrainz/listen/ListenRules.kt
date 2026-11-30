@@ -44,6 +44,8 @@ data class RemotePlay(
     val title: String,
     val submissionClient: String,
     val mediaPlayer: String,
+    val recordingMbid: String = "",
+    val recordingMsid: String = "",
 )
 
 /**
@@ -68,6 +70,8 @@ fun otherDevicePlay(remote: RemotePlay?, localArtist: String, localTitle: String
     }
     return remote
 }
+
+private val FAT_VOLUME = Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")
 
 private val UUID_PATTERN = Regex(
     "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
@@ -102,6 +106,7 @@ enum class Effect {
 /**
  * Tags read from a file. [attempted] is set after a read finishes, including a failed one.
  * [opened] means the file was readable, so an empty genre list is real rather than unknown.
+ * [failure] is why the file was not opened. It is empty when the file opened or has not been read yet.
  */
 data class ReadTags(
     val attempted: Boolean = false,
@@ -124,6 +129,7 @@ data class ReadTags(
     val trackMbid: String = "",
     val artistMbids: List<String> = emptyList(),
     val workMbids: List<String> = emptyList(),
+    val failure: String = "",
 )
 
 /**
@@ -290,6 +296,105 @@ fun documentIsUnderTree(documentId: String, treeId: String): Boolean {
     // a volume root id ends with the separator, so descendants follow it with no extra slash
     val boundary = if (treeId.endsWith(":")) treeId else "$treeId/"
     return documentId.startsWith(boundary)
+}
+
+/**
+ * Document ids to try for [path] inside one granted folder.
+ * An absolute `/storage` path is used as-is when it sits in the folder.
+ * A path that starts with a volume id uses that id as the document root, because Poweramp writes the volume and the slash where a document id uses a colon.
+ * Any other relative path is appended to the folder. A second id drops a repeated folder name.
+ */
+fun documentIdsForGrantedTree(path: String, treeId: String): List<String> {
+    if (treeId.isBlank()) {
+        return emptyList()
+    }
+    val ids = mutableListOf<String>()
+    for (candidate in listOfNotNull(storagePathToDocumentId(path), volumeSlashToDocumentId(path))) {
+        val aligned = alignVolumeCase(candidate, treeId)
+        if (documentIsUnderTree(aligned, treeId) && aligned !in ids) {
+            ids.add(aligned)
+        }
+    }
+    if (ids.isNotEmpty()) {
+        return ids
+    }
+    val relative = relativeTrackPath(path) ?: return ids
+    addJoined(ids, treeId, relative)
+    val folder = treeId.substringAfterLast(':').substringAfterLast('/').trim('/')
+    if (folder.isNotEmpty() && relative.startsWith("$folder/")) {
+        addJoined(ids, treeId, relative.removePrefix("$folder/"))
+    }
+    return ids
+}
+
+/**
+ * Filename suffix the tag library uses to choose a reader.
+ * A copied file must keep this suffix. Empty when the name has none.
+ */
+fun audioExtension(path: String): String {
+    val name = path.trim().substringAfterLast('/').substringAfterLast('\\')
+    val dot = name.lastIndexOf('.')
+    if (dot <= 0 || dot >= name.length - 1) {
+        return ""
+    }
+    val suffix = name.substring(dot).lowercase()
+    if (!suffix.matches(Regex("\\.[a-z0-9]{1,8}"))) {
+        return ""
+    }
+    return suffix
+}
+
+/**
+ * Turns a volume-prefixed path into a document id by replacing the first slash with a colon.
+ * Returns null when the first segment is not a volume id.
+ */
+internal fun volumeSlashToDocumentId(path: String): String? {
+    val trimmed = path.trim().trimStart('/').replace('\\', '/')
+    val slash = trimmed.indexOf('/')
+    if (slash <= 0 || slash >= trimmed.length - 1) {
+        return null
+    }
+    val volume = trimmed.substring(0, slash)
+    if (volume != "primary" && !FAT_VOLUME.matches(volume)) {
+        return null
+    }
+    val rest = trimmed.substring(slash + 1)
+    if (rest.isEmpty() || rest.split('/').any { it == ".." }) {
+        return null
+    }
+    return "$volume:$rest"
+}
+
+/** Uses the granted tree's volume spelling so a lowercase path still matches the folder id. */
+private fun alignVolumeCase(documentId: String, treeId: String): String {
+    val documentVolume = documentId.substringBefore(':')
+    val treeVolume = treeId.substringBefore(':')
+    if (documentVolume == treeVolume || !documentVolume.equals(treeVolume, ignoreCase = true)) {
+        return documentId
+    }
+    return treeVolume + documentId.substring(documentVolume.length)
+}
+
+/** A path that is not a URI and not an absolute filesystem path. `..` is rejected. */
+private fun relativeTrackPath(path: String): String? {
+    val trimmed = path.trim().replace('\\', '/')
+    if (trimmed.isEmpty() || trimmed.startsWith("/") || trimmed.startsWith("content:")) {
+        return null
+    }
+    if (trimmed.split('/').any { it == ".." }) {
+        return null
+    }
+    return trimmed.trim('/')
+}
+
+private fun addJoined(ids: MutableList<String>, treeId: String, relative: String) {
+    if (relative.isEmpty()) {
+        return
+    }
+    val joined = if (treeId.endsWith(":")) treeId + relative else "$treeId/$relative"
+    if (documentIsUnderTree(joined, treeId) && joined !in ids) {
+        ids.add(joined)
+    }
 }
 
 /** Artist shown and submitted. File tags fill in only when Poweramp sent a blank name. */
@@ -650,8 +755,13 @@ private fun additionalInfo(facts: TrackFacts, includeClient: Boolean, clientVers
     )
 }
 
+/** First UUID in [raw], or empty when the text has none. Feedback and tag fields need that id alone. */
+internal fun firstUuid(raw: String): String {
+    return UUID_PATTERN.find(raw)?.value.orEmpty()
+}
+
 private fun uuidOrNull(raw: String): String? {
-    return UUID_PATTERN.find(raw)?.value
+    return firstUuid(raw).ifBlank { null }
 }
 
 private fun uuids(raw: List<String>): List<String> {

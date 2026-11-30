@@ -1,9 +1,7 @@
 package io.github.mienaiyami.listenbrainz
 
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -12,24 +10,28 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
-import androidx.core.content.ContextCompat
 import io.github.mienaiyami.listenbrainz.listen.Effect
 import io.github.mienaiyami.listenbrainz.listen.ListenEngine
 import io.github.mienaiyami.listenbrainz.listen.PlaySession
 import io.github.mienaiyami.listenbrainz.listen.Playback
+import io.github.mienaiyami.listenbrainz.listen.ReadTags
 import io.github.mienaiyami.listenbrainz.listen.RemotePlay
 import io.github.mienaiyami.listenbrainz.listen.artistName
 import io.github.mienaiyami.listenbrainz.listen.listenFields
 import io.github.mienaiyami.listenbrainz.listen.mergeTags
 import io.github.mienaiyami.listenbrainz.listen.nextDelayMs
 import io.github.mienaiyami.listenbrainz.listen.trackName
+import io.github.mienaiyami.listenbrainz.player.PlayerPresence
+import io.github.mienaiyami.listenbrainz.player.PlayerSource
+import io.github.mienaiyami.listenbrainz.player.PowerampSource
 import java.util.concurrent.Executors
 
 /**
- * Foreground listener for Poweramp.
- * Owns the play clock, tag reads, and ListenBrainz calls.
+ * Foreground listener for registered [PlayerSource]s.
+ * Poweramp is the only source today. Add another implementation to this list to support a new player.
  */
 class ScrobbleService : Service() {
+    private val players: List<PlayerSource> = listOf(PowerampSource())
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { ScrobblePrefs(this) }
@@ -52,7 +54,14 @@ class ScrobbleService : Service() {
         apply(ListenEngine.onDue(current, elapsed(), prefs.rules()))
     }
 
-    private val tick = Runnable { publish() }
+    private val tick = Runnable {
+        // a sticky "playing" can outlive Poweramp; drop it once the player process is gone
+        if (session != null && players.any { it.presence(this) == PlayerPresence.NotRunning }) {
+            clearPlay()
+        } else {
+            publish()
+        }
+    }
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         main.post {
@@ -62,12 +71,6 @@ class ScrobbleService : Service() {
             if (prefs.isElsewherePref(key)) {
                 syncElsewherePoll()
             }
-        }
-    }
-
-    private val playerReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context, intent: Intent) {
-            handle(intent)
         }
     }
 
@@ -85,13 +88,12 @@ class ScrobbleService : Service() {
             prefs.setLastStartError("")
         }
         prefs.register(prefListener)
-        val filter = IntentFilter().apply {
-            addAction(PowerampEvents.ACTION_TRACK)
-            addAction(PowerampEvents.ACTION_STATUS)
+        players.forEach { source ->
+            source.register(this) { intent -> handle(intent) }
+            if (source.presence(this) == PlayerPresence.Running) {
+                source.stickyIntents(this).forEach { sticky -> handle(sticky) }
+            }
         }
-        ContextCompat.registerReceiver(this, playerReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
-        readSticky(PowerampEvents.ACTION_TRACK)
-        readSticky(PowerampEvents.ACTION_STATUS)
         worker.execute {
             val summary = client.flushCache()
             if (summary.isNotBlank()) {
@@ -121,11 +123,7 @@ class ScrobbleService : Service() {
         main.removeCallbacks(tick)
         main.removeCallbacks(elsewherePoll)
         prefs.unregister(prefListener)
-        try {
-            unregisterReceiver(playerReceiver)
-        } catch (ignored: IllegalArgumentException) {
-            // receiver was not registered when Quit stopped the service during onCreate
-        }
+        players.forEach { source -> source.unregister(this) }
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -163,9 +161,24 @@ class ScrobbleService : Service() {
                 fetchElsewhere()
                 return
             }
+            ACTION_FEEDBACK -> {
+                sendFeedback(
+                    intent.getIntExtra(EXTRA_SCORE, 0),
+                    intent.getStringExtra(EXTRA_TARGET) ?: TARGET_ELSEWHERE,
+                )
+                return
+            }
+            ACTION_REREAD_TAGS -> {
+                rereadTags()
+                return
+            }
         }
         val incoming = PowerampEvents.incoming(intent) ?: return
         val playback = incoming.playback
+        if (playback == Playback.Stopped) {
+            clearPlay()
+            return
+        }
         if (playback != null && playback != Playback.Unknown) {
             lastPlayback = playback
         }
@@ -190,6 +203,16 @@ class ScrobbleService : Service() {
         if (playback != null) {
             apply(ListenEngine.onPlayback(session, playback, elapsed()))
         }
+    }
+
+    /**
+     * Reads the current file again after a folder grant.
+     * The in-flight check is cleared, and the previous failed read is not treated as finished.
+     */
+    private fun rereadTags() {
+        val live = session ?: return
+        tagsInFlightFor = null
+        maybeReadTags(live.copy(facts = live.facts.copy(tags = ReadTags())))
     }
 
     private fun maybeReadTags(current: PlaySession) {
@@ -217,9 +240,11 @@ class ScrobbleService : Service() {
     private fun apply(step: io.github.mienaiyami.listenbrainz.listen.Step) {
         session = step.session
         val current = step.session
-        for (effect in step.effects) {
-            if (current != null) {
-                dispatch(effect, current)
+        if (prefs.token().isNotBlank()) {
+            for (effect in step.effects) {
+                if (current != null) {
+                    dispatch(effect, current)
+                }
             }
         }
         publish()
@@ -245,6 +270,9 @@ class ScrobbleService : Service() {
 
     private fun schedule() {
         main.removeCallbacks(due)
+        if (prefs.token().isBlank()) {
+            return
+        }
         val current = session ?: return
         val delay = nextDelayMs(current, elapsed(), prefs.rules()) ?: return
         if (delay <= 0L) {
@@ -267,6 +295,7 @@ class ScrobbleService : Service() {
             startError = prefs.lastStartError(),
             elsewhere = elsewherePlay,
             elsewhereInNotification = prefs.showElsewhereNotification(),
+            tokenMissing = prefs.token().isBlank(),
         )
         ScrobbleLive.update(next)
         enterForeground(notifier.build(next, prefs.rules()))
@@ -337,6 +366,41 @@ class ScrobbleService : Service() {
 
     private val elsewherePoll = Runnable { fetchElsewhere() }
 
+    /** Drops the current play so a stopped player is not shown as the track in progress. */
+    private fun clearPlay() {
+        session = null
+        lastPlayback = Playback.Stopped
+        main.removeCallbacks(due)
+        publish()
+    }
+
+    /**
+     * Sends love or hate to ListenBrainz.
+     * [target] selects the phone's current track or the other-device now-playing. Poweramp is not changed.
+     */
+    private fun sendFeedback(score: Int, target: String) {
+        val recordingMbid: String
+        val recordingMsid: String
+        if (target == TARGET_CURRENT) {
+            recordingMbid = session?.facts?.tags?.recordingMbid.orEmpty()
+            recordingMsid = ""
+        } else {
+            recordingMbid = elsewherePlay?.recordingMbid.orEmpty()
+            recordingMsid = elsewherePlay?.recordingMsid.orEmpty()
+        }
+        if (recordingMbid.isBlank() && recordingMsid.isBlank()) {
+            publish(http = getString(R.string.feedback_missing_id))
+            return
+        }
+        worker.execute {
+            val failure = client.submitFeedback(recordingMbid, recordingMsid, score)
+            val summary = failure ?: getString(
+                if (score > 0) R.string.feedback_loved else R.string.feedback_hated,
+            )
+            main.post { publish(http = summary) }
+        }
+    }
+
     private fun quit() {
         prefs.unregister(prefListener)
         prefs.setStoppedByUser(true)
@@ -347,18 +411,6 @@ class ScrobbleService : Service() {
         stopSelf()
         // kill after the latch is committed so a sticky restart sees it and does not keep running
         Process.killProcess(Process.myPid())
-    }
-
-    private fun readSticky(action: String) {
-        val sticky = ContextCompat.registerReceiver(
-            this,
-            null,
-            IntentFilter(action),
-            ContextCompat.RECEIVER_EXPORTED,
-        )
-        if (sticky != null) {
-            handle(sticky)
-        }
     }
 
     private fun enterForeground(notification: android.app.Notification) {
@@ -394,6 +446,24 @@ class ScrobbleService : Service() {
 
         /** One other-device fetch for the screen, without starting a repeat. */
         const val ACTION_REFRESH_ELSEWHERE = "io.github.mienaiyami.listenbrainz.REFRESH_ELSEWHERE"
+
+        /** Love or hate a track already known to this app. [EXTRA_SCORE] is the ListenBrainz feedback score. */
+        const val ACTION_FEEDBACK = "io.github.mienaiyami.listenbrainz.FEEDBACK"
+
+        /** Read tags again for the current play. Used after a music folder is granted. */
+        const val ACTION_REREAD_TAGS = "io.github.mienaiyami.listenbrainz.REREAD_TAGS"
+
+        /** ListenBrainz feedback score carried by [ACTION_FEEDBACK]. */
+        const val EXTRA_SCORE = "score"
+
+        /** Which track [ACTION_FEEDBACK] applies to: [TARGET_CURRENT] or [TARGET_ELSEWHERE]. */
+        const val EXTRA_TARGET = "feedback_target"
+
+        /** The phone's current play. */
+        const val TARGET_CURRENT = "current"
+
+        /** The other-device now-playing. */
+        const val TARGET_ELSEWHERE = "elsewhere"
 
         private const val NOTIFICATION_ID = 1
         private const val TICK_MS = 1_000L

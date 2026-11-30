@@ -1,10 +1,15 @@
 package io.github.mienaiyami.listenbrainz.listen
 
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 class ListenEngineTest {
     @Test
@@ -227,6 +232,26 @@ class ListenEngineTest {
             storagePathToDocumentId("/storage/ABCD-1234/Music/a.flac"),
         )
         assertNull(storagePathToDocumentId("relative/a.flac"))
+        assertEquals(
+            listOf("primary:Music/Artist/a.flac"),
+            documentIdsForGrantedTree("Artist/a.flac", "primary:Music"),
+        )
+        assertEquals(
+            listOf("primary:Music/Music/a.flac", "primary:Music/a.flac"),
+            documentIdsForGrantedTree("Music/a.flac", "primary:Music"),
+        )
+        assertEquals(
+            listOf("primary:Music/a.flac"),
+            documentIdsForGrantedTree("/storage/emulated/0/Music/a.flac", "primary:Music"),
+        )
+        assertEquals(
+            listOf("ABCD-1234:Music/Album/a.flac"),
+            documentIdsForGrantedTree(
+                "ABCD-1234/Music/Album/a.flac",
+                "ABCD-1234:Music",
+            ),
+        )
+        assertTrue(documentIdsForGrantedTree("../secret", "primary:Music").isEmpty())
         assertTrue(documentIsUnderTree("primary:Music/a.flac", "primary:Music"))
         assertTrue(documentIsUnderTree("primary:Music/a.flac", "primary:"))
         assertFalse(documentIsUnderTree("primary:MusicVideo/a.flac", "primary:Music"))
@@ -259,6 +284,64 @@ class ListenEngineTest {
             epochSec = epochSec,
             settings = settings(),
         ).session!!
+    }
+
+    @Test
+    fun audioExtensionIsTheFilenameSuffix() {
+        assertEquals(".flac", audioExtension("Album/track.flac"))
+        assertEquals(".mp3", audioExtension("track.MP3"))
+        assertEquals("", audioExtension("track"))
+        assertEquals("", audioExtension(".gitignore"))
+    }
+
+    @Test
+    fun missingFileRecordsWhyTheReadFailed() {
+        val read = readTagsFromFile(File("missing-not-a-real-file.wav"))
+        assertTrue(read.attempted)
+        assertFalse(read.opened)
+        assertTrue(read.failure.isNotBlank())
+    }
+
+    @Test
+    fun fileTagsKeepTheRecordingId() {
+        val recordingId = "12345678-1234-1234-1234-123456789abc"
+        val file = File.createTempFile("tagged", ".wav")
+        try {
+            writeSilentWav(file)
+            val audio = AudioFileIO.read(file)
+            val tag = audio.tagOrCreateAndSetDefault
+            tag.setField(FieldKey.MUSICBRAINZ_TRACK_ID, "prefix $recordingId extra")
+            audio.tag = tag
+            audio.commit()
+            val read = readTagsFromFile(file)
+            assertTrue(read.opened)
+            assertEquals(recordingId, read.recordingMbid)
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun writeSilentWav(file: File) {
+        val samples = 800
+        val dataSize = samples * 2
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray(Charsets.US_ASCII))
+        header.putInt(36 + dataSize)
+        header.put("WAVE".toByteArray(Charsets.US_ASCII))
+        header.put("fmt ".toByteArray(Charsets.US_ASCII))
+        header.putInt(16)
+        header.putShort(1)
+        header.putShort(1)
+        header.putInt(8000)
+        header.putInt(16000)
+        header.putShort(2)
+        header.putShort(16)
+        header.put("data".toByteArray(Charsets.US_ASCII))
+        header.putInt(dataSize)
+        file.outputStream().use { output ->
+            output.write(header.array())
+            output.write(ByteArray(dataSize))
+        }
     }
 
     private fun facts(

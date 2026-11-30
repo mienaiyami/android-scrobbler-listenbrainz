@@ -14,6 +14,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.concurrent.TimeUnit
 
 /**
@@ -116,6 +120,25 @@ class ListenBrainzClient(
     }
 
     /**
+     * Sends love or hate for one recording.
+     * [score] follows ListenBrainz feedback: positive loves, negative hates.
+     * Returns null when the server accepts it, or a short failure description.
+     */
+    fun submitFeedback(recordingMbid: String, recordingMsid: String, score: Int): String? {
+        if (recordingMbid.isBlank() && recordingMsid.isBlank()) {
+            return "no recording id"
+        }
+        val body = JSONObject().put("score", score)
+        if (recordingMbid.isNotBlank()) {
+            body.put("recording_mbid", recordingMbid)
+        } else {
+            body.put("recording_msid", recordingMsid)
+        }
+        val result = post("/1/feedback/recording-feedback", body)
+        return if (result.ok) null else result.summary
+    }
+
+    /**
      * Recent listens for the token's user.
      * Validates the token first because the history call needs the account name.
      */
@@ -162,6 +185,8 @@ class ListenBrainzClient(
                 title = metadata.optString("track_name"),
                 submissionClient = info?.optString("submission_client").orEmpty(),
                 mediaPlayer = info?.optString("media_player").orEmpty(),
+                recordingMbid = info?.optString("recording_mbid").orEmpty(),
+                recordingMsid = info?.optString("recording_msid").orEmpty(),
             )
         } catch (error: Exception) {
             Log.w(TAG, "Playing-now response was not readable", error)
@@ -179,13 +204,23 @@ class ListenBrainzClient(
                 val metadata = listen.optJSONObject("track_metadata") ?: continue
                 val artist = metadata.optString("artist_name")
                 val title = metadata.optString("track_name")
-                val at = listen.optLong("listened_at", 0L)
-                lines.add("$at  $artist - $title")
+                val at = formatListenedAt(listen.optLong("listened_at", 0L))
+                lines.add(if (at.isBlank()) "$artist - $title" else "$at  $artist - $title")
             }
             lines.joinToString("\n")
         } catch (error: Exception) {
             "error: listens response was not readable"
         }
+    }
+
+    /** Short local date and time for a ListenBrainz listened_at. Blank when the listen has no timestamp. */
+    private fun formatListenedAt(epochSec: Long): String {
+        if (epochSec <= 0L) {
+            return ""
+        }
+        return Instant.ofEpochSecond(epochSec)
+            .atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
     }
 
     private fun post(path: String, body: JSONObject): HttpResult {

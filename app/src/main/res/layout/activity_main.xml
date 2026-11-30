@@ -1,21 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:background="?android:attr/colorBackground">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="20dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="32dp">
+
+        <TextView
+            style="@style/SectionTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="0dp"
+            android:text="@string/section_now" />
 
         <TextView
             android:id="@+id/now_playing"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:textAppearance="?attr/textAppearanceTitleMedium" />
+            android:fontFamily="sans-serif-condensed"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="32sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/decision"
@@ -24,6 +38,47 @@
             android:layout_marginTop="8dp"
             android:fontFamily="monospace"
             android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <LinearLayout
+            android:id="@+id/current_feedback"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/love_current"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:contentDescription="@string/feedback_love"
+                android:text="@string/feedback_love"
+                app:icon="@drawable/ic_love"
+                app:iconTint="?attr/colorPrimary" />
+
+            <Button
+                android:id="@+id/hate_current"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/feedback_hate"
+                android:text="@string/feedback_hate"
+                app:icon="@drawable/ic_hate"
+                app:iconTint="?attr/colorPrimary" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/current_feedback_warning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/feedback_missing_id"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorTertiary"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/http_status"
@@ -34,16 +89,33 @@
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
         <TextView
+            android:id="@+id/start_error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/read_only_note" />
+            android:layout_marginTop="8dp"
+            android:textColor="?attr/colorError"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:visibility="gone" />
+
+        <TextView
+            style="@style/SectionTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/section_account" />
+
+        <TextView
+            android:id="@+id/token_warning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="8dp"
+            android:text="@string/token_required"
+            android:textColor="?attr/colorError"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
 
         <EditText
             android:id="@+id/token"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
             android:hint="@string/label_token"
             android:importantForAutofill="no"
             android:inputType="text" />
@@ -55,107 +127,222 @@
             android:hint="@string/label_api_root"
             android:inputType="textUri" />
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/enabled"
+        <TextView
+            android:id="@+id/recent_toggle"
+            style="@style/SectionTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/label_enabled" />
+            android:clickable="true"
+            android:focusable="true"
+            android:text="@string/section_recent" />
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/client_details"
+        <LinearLayout
+            android:id="@+id/recent_body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/label_client_details" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/show_elsewhere"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/label_elsewhere" />
+            <Button
+                android:id="@+id/refresh_listens"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/button_refresh" />
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/show_elsewhere_notification"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/label_elsewhere_notification" />
+            <TextView
+                android:id="@+id/recent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:fontFamily="monospace"
+                android:text="@string/recent_empty"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+        </LinearLayout>
 
-        <Button
-            android:id="@+id/refresh_elsewhere"
+        <LinearLayout
+            android:id="@+id/section_submit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/button_refresh_elsewhere" />
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/section_submit" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/enabled"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/label_enabled" />
+
+            <LinearLayout
+                android:id="@+id/submit_details"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:orientation="vertical"
+                android:paddingStart="12dp">
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/client_details"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/label_client_details" />
+
+                <EditText
+                    android:id="@+id/skip_artists"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/label_skip_artists"
+                    android:inputType="text" />
+
+                <EditText
+                    android:id="@+id/skip_titles"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/label_skip_titles"
+                    android:inputType="text" />
+
+                <EditText
+                    android:id="@+id/skip_genres"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/label_skip_genres"
+                    android:inputType="text" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/hint_skip"
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                <TextView
+                    android:id="@+id/folder_count"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
+
+                <Button
+                    android:id="@+id/grant_folder"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/button_folder" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/section_elsewhere"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/section_elsewhere" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/show_elsewhere"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/label_elsewhere" />
+
+            <LinearLayout
+                android:id="@+id/elsewhere_details"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:orientation="vertical"
+                android:paddingStart="12dp">
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/show_elsewhere_notification"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/label_elsewhere_notification" />
+
+                <Button
+                    android:id="@+id/refresh_elsewhere"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/button_refresh_elsewhere" />
+
+                <TextView
+                    android:id="@+id/elsewhere"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="sans-serif-condensed"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="20sp" />
+
+                <TextView
+                    android:id="@+id/feedback_warning"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/feedback_missing_id"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorTertiary"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/love_elsewhere"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:contentDescription="@string/feedback_love"
+                        android:text="@string/feedback_love"
+                        app:icon="@drawable/ic_love"
+                        app:iconTint="?attr/colorPrimary" />
+
+                    <Button
+                        android:id="@+id/hate_elsewhere"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:contentDescription="@string/feedback_hate"
+                        android:text="@string/feedback_hate"
+                        app:icon="@drawable/ic_hate"
+                        app:iconTint="?attr/colorPrimary" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/elsewhere"
+            style="@style/SectionTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:textAppearance="?attr/textAppearanceBodyMedium" />
+            android:text="@string/section_appearance" />
 
-        <EditText
-            android:id="@+id/skip_artists"
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/amoled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/label_skip_artists"
-            android:inputType="text" />
-
-        <EditText
-            android:id="@+id/skip_titles"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/label_skip_titles"
-            android:inputType="text" />
-
-        <EditText
-            android:id="@+id/skip_genres"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/label_skip_genres"
-            android:inputType="text" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/hint_skip"
-            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-        <TextView
-            android:id="@+id/folder_count"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp" />
-
-        <Button
-            android:id="@+id/grant_folder"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/button_folder" />
+            android:text="@string/label_amoled" />
 
         <Button
             android:id="@+id/copy_debug"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="@string/button_copy" />
-
-        <Button
-            android:id="@+id/refresh_listens"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/button_refresh" />
 
         <Button
             android:id="@+id/quit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/button_quit" />
-
-        <TextView
-            android:id="@+id/recent"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:fontFamily="monospace"
-            android:text="@string/recent_empty"
-            android:textAppearance="?attr/textAppearanceBodySmall" />
     </LinearLayout>
 </ScrollView>

@@ -2,4 +2,8 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="warning_on_black">#FFFFD60A</color>
+    <color name="warning_on_white">#FF9A6700</color>
+    <color name="error_on_black">#FFFF6B6B</color>
+    <color name="error_on_white">#FFB00020</color>
 </resources>

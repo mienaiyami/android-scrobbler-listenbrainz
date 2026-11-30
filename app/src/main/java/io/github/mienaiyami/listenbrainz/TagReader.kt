@@ -2,146 +2,157 @@ package io.github.mienaiyami.listenbrainz
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.util.Log
 import io.github.mienaiyami.listenbrainz.listen.ReadTags
-import io.github.mienaiyami.listenbrainz.listen.documentIsUnderTree
-import io.github.mienaiyami.listenbrainz.listen.storagePathToDocumentId
-import org.jaudiotagger.audio.AudioFileIO
-import org.jaudiotagger.tag.FieldKey
-import org.jaudiotagger.tag.Tag
+import io.github.mienaiyami.listenbrainz.listen.audioExtension
+import io.github.mienaiyami.listenbrainz.listen.documentIdsForGrantedTree
+import io.github.mienaiyami.listenbrainz.listen.readTagsFromFile
 import java.io.File
+import java.io.FileInputStream
 
 /**
  * Reads tags that are already in a music file.
  * Opens files for read only and never commits a tag change.
+ * When the file is not opened, [ReadTags.failure] lists the granted folders, the document ids tried, and the error.
  */
 class TagReader(private val context: Context) {
     /**
      * Reads [path]. A blank or unreadable path still counts as attempted so the genre filter can say it was not applied.
+     * A direct file is preferred. Otherwise each granted folder is tried, including a path that is relative to that folder.
      */
     fun read(path: String): ReadTags {
-        if (path.isBlank()) {
-            return ReadTags(attempted = true, opened = false)
+        val notes = mutableListOf<String>()
+        val normalized = path.trim().removePrefix("file://")
+        if (normalized.isBlank()) {
+            return unread(listOf("path was blank"))
         }
-        if (path.startsWith("content:")) {
-            return readUri(Uri.parse(path))
+        val extension = audioExtension(normalized)
+        if (normalized.startsWith("content:")) {
+            val read = readUri(Uri.parse(normalized), notes, extension)
+            return finish(read, notes)
         }
-        val direct = File(path)
+        val direct = File(normalized)
+        notes.add("direct file: exists=${direct.isFile} readable=${direct.canRead()}")
         if (direct.isFile && direct.canRead()) {
-            return readFile(direct)
+            val read = readTagsFromFile(direct)
+            if (read.opened) {
+                return read
+            }
+            notes.add("direct read: ${read.failure.ifBlank { "not opened" }}")
         }
-        val documentId = storagePathToDocumentId(path) ?: return ReadTags(attempted = true, opened = false)
-        val uri = findGrantedUri(documentId) ?: return ReadTags(attempted = true, opened = false)
-        return readUri(uri)
+        val grants = grants(notes)
+        if (grants.isEmpty() && notes.none { it.startsWith("tree ") }) {
+            notes.add("granted folders: none")
+        }
+        var tried = 0
+        for ((treeId, permissionUri) in grants) {
+            val ids = documentIdsForGrantedTree(normalized, treeId)
+            notes.add("tree $treeId ids=${ids.joinToString(" | ").ifBlank { "none" }}")
+            for (documentId in ids) {
+                tried += 1
+                val uri = DocumentsContract.buildDocumentUriUsingTree(permissionUri, documentId)
+                val read = readUri(uri, notes, extension)
+                if (read.opened) {
+                    return read
+                }
+            }
+        }
+        if (tried == 0 && grants.isNotEmpty()) {
+            notes.add("no document id was inside a granted folder")
+        }
+        return finish(ReadTags(attempted = true, opened = false), notes)
     }
 
-    private fun findGrantedUri(documentId: String): Uri? {
-        val resolver = context.contentResolver
-        for (permission in resolver.persistedUriPermissions) {
+    /** Keeps a successful read. A failed one is replaced with the notes collected for the clipboard. */
+    private fun finish(read: ReadTags, notes: List<String>): ReadTags {
+        if (read.opened) {
+            return read
+        }
+        val result = unread(notes)
+        Log.w(TAG, result.failure)
+        return result
+    }
+
+    private fun grants(notes: MutableList<String>): List<Pair<String, Uri>> {
+        val found = mutableListOf<Pair<String, Uri>>()
+        for (permission in context.contentResolver.persistedUriPermissions) {
             if (!permission.isReadPermission) {
+                notes.add("grant without read: ${permission.uri}")
                 continue
             }
             val treeId = try {
                 DocumentsContract.getTreeDocumentId(permission.uri)
             } catch (error: Exception) {
-                Log.w(TAG, "Granted folder has no document id", error)
+                notes.add("grant ${permission.uri} has no document id: ${errorText(error)}")
                 continue
             }
-            if (!documentIsUnderTree(documentId, treeId)) {
-                continue
-            }
-            return DocumentsContract.buildDocumentUriUsingTree(permission.uri, documentId)
+            found.add(treeId to permission.uri)
         }
-        return null
+        return found
     }
 
-    private fun readUri(uri: Uri): ReadTags {
-        val resolver = context.contentResolver
+    /**
+     * Copies the descriptor before the tag library sees it.
+     * The descriptor often has no filesystem path the library can seek, and the music file itself must stay untouched.
+     */
+    private fun readUri(uri: Uri, notes: MutableList<String>, extension: String): ReadTags {
         val descriptor = try {
-            resolver.openFileDescriptor(uri, "r")
+            context.contentResolver.openFileDescriptor(uri, "r")
         } catch (error: Exception) {
+            notes.add("open $uri: ${errorText(error)}")
             Log.w(TAG, "Could not open a read descriptor", error)
-            return ReadTags(attempted = true, opened = false)
-        } ?: return ReadTags(attempted = true, opened = false)
+            return unread(notes)
+        } ?: run {
+            notes.add("open $uri: no descriptor")
+            return unread(notes)
+        }
         return try {
-            val linked = File("/proc/self/fd/${descriptor.fd}").canonicalFile
-            // the link can point at a pipe the library cannot seek, so only use a real file
-            if (linked.isFile && linked.canRead() && !linked.path.startsWith("/proc")) {
-                readFile(linked)
-            } else {
-                ReadTags(attempted = true, opened = false)
+            val read = readDescriptor(descriptor, notes, extension)
+            if (!read.opened && read.failure.isNotBlank()) {
+                notes.add(read.failure)
             }
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not resolve a granted file", error)
-            ReadTags(attempted = true, opened = false)
+            read
         } finally {
             descriptor.close()
         }
     }
 
-    private fun readFile(file: File): ReadTags {
+    private fun readDescriptor(
+        descriptor: ParcelFileDescriptor,
+        notes: MutableList<String>,
+        extension: String,
+    ): ReadTags {
+        // the tag library picks a reader from the suffix, so the copy cannot be extensionless
+        val temp = File(context.cacheDir, "tag-read-${descriptor.fd}$extension")
         return try {
-            val audio = AudioFileIO.read(file)
-            val tag = audio.tag
-            val seconds = audio.audioHeader?.trackLength ?: 0
-            ReadTags(
-                attempted = true,
-                opened = true,
-                artist = first(tag, FieldKey.ARTIST),
-                title = first(tag, FieldKey.TITLE),
-                album = first(tag, FieldKey.ALBUM),
-                albumArtist = first(tag, FieldKey.ALBUM_ARTIST),
-                genres = genres(tag),
-                durationMs = if (seconds > 0) seconds * 1000L else -1,
-                date = first(tag, FieldKey.YEAR),
-                trackNumber = first(tag, FieldKey.TRACK),
-                totalTracks = first(tag, FieldKey.TRACK_TOTAL),
-                discNumber = first(tag, FieldKey.DISC_NO),
-                totalDiscs = first(tag, FieldKey.DISC_TOTAL),
-                isrc = first(tag, FieldKey.ISRC),
-                releaseMbid = first(tag, FieldKey.MUSICBRAINZ_RELEASEID),
-                releaseGroupMbid = first(tag, FieldKey.MUSICBRAINZ_RELEASE_GROUP_ID),
-                recordingMbid = first(tag, FieldKey.MUSICBRAINZ_TRACK_ID),
-                trackMbid = first(tag, FieldKey.MUSICBRAINZ_RELEASE_TRACK_ID),
-                artistMbids = all(tag, FieldKey.MUSICBRAINZ_ARTISTID),
-                workMbids = all(tag, FieldKey.MUSICBRAINZ_WORK_ID),
-            )
+            FileInputStream(descriptor.fileDescriptor).use { input ->
+                temp.outputStream().use { output -> input.copyTo(output) }
+            }
+            notes.add("copied ${temp.length()} bytes")
+            val read = readTagsFromFile(temp)
+            if (read.opened) read else read.copy(failure = read.failure.ifBlank { "tag library did not open the copy" })
         } catch (error: Exception) {
-            Log.w(TAG, "Tag read failed", error)
-            ReadTags(attempted = true, opened = false)
+            Log.w(TAG, "Could not read a granted file", error)
+            ReadTags(attempted = true, opened = false, failure = "copy: ${errorText(error)}")
+        } finally {
+            temp.delete()
         }
     }
 
-    /** First value only. Multi-value artist credits are not joined. */
-    private fun first(tag: Tag?, key: FieldKey): String {
-        if (tag == null) {
-            return ""
-        }
-        return try {
-            tag.getFirst(key)?.trim().orEmpty()
-        } catch (error: Exception) {
-            ""
-        }
+    private fun unread(notes: List<String>): ReadTags {
+        return ReadTags(attempted = true, opened = false, failure = notes.joinToString("\n").take(MAX_FAILURE))
     }
 
-    private fun all(tag: Tag?, key: FieldKey): List<String> {
-        if (tag == null) {
-            return emptyList()
-        }
-        return try {
-            tag.getAll(key).map { it.trim() }.filter { it.isNotEmpty() }
-        } catch (error: Exception) {
-            emptyList()
-        }
-    }
-
-    /** Splits a single stored genre string on semicolons, which some taggers use for several genres. */
-    private fun genres(tag: Tag?): List<String> {
-        return all(tag, FieldKey.GENRE).flatMap { value -> value.split(';') }.map { it.trim() }.filter { it.isNotEmpty() }
+    private fun errorText(error: Exception): String {
+        val message = error.message?.trim().orEmpty()
+        val name = error.javaClass.simpleName.ifBlank { "Exception" }
+        return if (message.isEmpty()) name else "$name: $message"
     }
 
     private companion object {
         const val TAG = "TagReader"
+        const val MAX_FAILURE = 1200
     }
 }

@@ -22,7 +22,7 @@ Track fields are read from the `track` bundle first, then from top-level extras.
 | `id` | Identity of the play. A repeat of the same id does not reset the clock. |
 | `title`, `artist`, `album` | Names. File tags fill a blank only. |
 | `durMs`, else `dur` | Length. `dur` is seconds. |
-| `path` | File to read for tags. |
+| `path` | File to read for tags. An absolute `/storage` path is used directly. A path that starts with a volume id, such as `ABCD-1234/Music/a.flac`, is the same document with a slash instead of a colon. Any other relative path is resolved inside a folder this app was granted. |
 | `fileType` | `23` is a stream and uses the 4 minute wait. |
 | `flags` | Bit `0x80` means Poweramp failed to load the track. |
 | `pos` | Seconds, top-level only, and only on a track-change, to detect a restart. |
@@ -34,4 +34,4 @@ Track fields are read from the `track` bundle first, then from top-level extras.
 
 No Poweramp commands. No scanner, no preference writes, and no rating changes. The manifest does not declare a `queries` intent for `API_COMMAND`.
 
-The sticky intents are also read when the service starts, so a track that is already playing can be picked up without waiting for the next change.
+Sticky intents are read when the service starts only if Poweramp's player process is running. A sticky "playing" left behind after Poweramp exits is ignored, and a later check drops the track if that process is gone. A stopped state clears the track from the screen and the notification. A new player is another `PlayerSource` added in `ScrobbleService`.
