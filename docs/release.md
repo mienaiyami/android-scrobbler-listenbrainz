@@ -1,6 +1,6 @@
 # Release
 
-A GitHub release is an installable APK for this unofficial Android app. The first cut is `0.1.0` (`versionCode` 3). There is no store listing.
+A GitHub release is an installable APK for this unofficial Android app. This cut is `0.1.1` (`versionCode` 4). There is no store listing.
 
 A commit on `master` does not publish a release. Pushing a version tag `v*` runs [`.github/workflows/release.yml`](../.github/workflows/release.yml). That workflow runs the unit tests, builds an APK, and publishes a GitHub release. The release body starts with the full commit SHA and which signature the APK used, then GitHub's generated notes from the commits since the previous tag.
 
@@ -36,10 +36,10 @@ If all four of these Actions secrets are set, the workflow builds a release APK 
 
 Both numbers live in `app/build.gradle`.
 
-- `versionName` is the text on the release and in the ListenBrainz user agent. This cut is `0.1.0`.
-- `versionCode` is the integer Android compares. It must go up by at least 1 for every APK you install over an older one. This cut is `3`, because the debug build already on a phone is `2`.
+- `versionName` is the text on the release and in the ListenBrainz user agent. This cut is `0.1.1`.
+- `versionCode` is the integer Android compares. It must go up by at least 1 for every APK you install over an older one. This cut is `4`.
 
-The tag must be `v` plus `versionName`, such as `v0.1.0`. The workflow stops when they differ.
+The tag must be `v` plus `versionName`, such as `v0.1.1`. The workflow stops when they differ.
 
 ## Cut a release
 
@@ -48,8 +48,8 @@ The tag must be `v` plus `versionName`, such as `v0.1.0`. The workflow stops whe
 3. Tag and push the tag:
 
 ```powershell
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 The workflow uploads `android-scrobbler-listenbrainz-<version>.apk` on the release page. Install that file on the phone.
