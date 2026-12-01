@@ -222,6 +222,27 @@ class ListenEngineTest {
     }
 
     @Test
+    fun profileUrlDropsTheApiHostLabel() {
+        assertEquals(
+            "https://listenbrainz.org/user/alice",
+            profileUrl("https://api.listenbrainz.org", "alice"),
+        )
+        assertEquals(
+            "https://example.test/user/alice",
+            profileUrl("https://example.test/1/submit-listens", " alice "),
+        )
+        assertNull(profileUrl("https://listenbrainz.org", " "))
+    }
+
+    @Test
+    fun blankPollIntervalUsesTheDefault() {
+        assertEquals(DEFAULT_ELSEWHERE_POLL_MS, elsewherePollMs(""))
+        assertEquals(DEFAULT_ELSEWHERE_POLL_MS, elsewherePollMs("0"))
+        assertEquals(DEFAULT_ELSEWHERE_POLL_MS, elsewherePollMs("nope"))
+        assertEquals(15_000L, elsewherePollMs(" 15 "))
+    }
+
+    @Test
     fun storageDocumentIdsStayInsideTheTree() {
         assertEquals(
             "primary:Music/a.flac",

@@ -6,6 +6,7 @@ import io.github.mienaiyami.listenbrainz.listen.AdditionalInfo
 import io.github.mienaiyami.listenbrainz.listen.ListenFields
 import io.github.mienaiyami.listenbrainz.listen.RemotePlay
 import io.github.mienaiyami.listenbrainz.listen.otherDevicePlay
+import io.github.mienaiyami.listenbrainz.listen.profileUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -136,6 +137,18 @@ class ListenBrainzClient(
         }
         val result = post("/1/feedback/recording-feedback", body)
         return if (result.ok) null else result.summary
+    }
+
+    /**
+     * Browser address for the account that owns the saved token.
+     * An error string starts with `error:` when the token cannot be resolved.
+     */
+    fun accountProfileUrl(): String {
+        val user = validateUser()
+        if (user.startsWith("error:") || user.isBlank()) {
+            return if (user.isBlank()) "error: no user" else user
+        }
+        return profileUrl(prefs.apiRoot(), user) ?: "error: profile url"
     }
 
     /**

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import io.github.mienaiyami.listenbrainz.listen.RuleSettings
 import io.github.mienaiyami.listenbrainz.listen.normalizeApiRoot
 import io.github.mienaiyami.listenbrainz.listen.normalizeToken
+import io.github.mienaiyami.listenbrainz.listen.elsewherePollMs
 import io.github.mienaiyami.listenbrainz.listen.parseSkipList
 
 /**
@@ -37,8 +38,16 @@ class ScrobblePrefs(context: Context) {
         prefs.edit().putBoolean(KEY_AMOLED, enabled).apply()
     }
 
-    /** True when [key] is either other-device display preference. */
-    fun isElsewherePref(key: String?): Boolean = key == KEY_ELSEWHERE_UI || key == KEY_ELSEWHERE_NOTI
+    /** Saved other-device interval text. Blank means the default interval. */
+    fun elsewherePollRaw(): String = prefs.getString(KEY_ELSEWHERE_POLL, "") ?: ""
+
+    /** Other-device check interval. Blank or invalid text uses the default. */
+    fun elsewherePollMs(): Long = elsewherePollMs(elsewherePollRaw())
+
+    /** True when [key] changes whether or how often another device is checked. */
+    fun isElsewherePref(key: String?): Boolean {
+        return key == KEY_ELSEWHERE_UI || key == KEY_ELSEWHERE_NOTI || key == KEY_ELSEWHERE_POLL
+    }
 
     fun skipArtists(): String = prefs.getString(KEY_SKIP_ARTIST, "") ?: ""
 
@@ -69,6 +78,7 @@ class ScrobblePrefs(context: Context) {
         clientDetails: Boolean,
         showElsewhereUi: Boolean,
         showElsewhereNotification: Boolean,
+        elsewherePoll: String,
         skipArtists: String,
         skipTitles: String,
         skipGenres: String,
@@ -80,6 +90,7 @@ class ScrobblePrefs(context: Context) {
             .putBoolean(KEY_CLIENT, clientDetails)
             .putBoolean(KEY_ELSEWHERE_UI, showElsewhereUi)
             .putBoolean(KEY_ELSEWHERE_NOTI, showElsewhereNotification)
+            .putString(KEY_ELSEWHERE_POLL, elsewherePoll.trim())
             .putString(KEY_SKIP_ARTIST, skipArtists)
             .putString(KEY_SKIP_TITLE, skipTitles)
             .putString(KEY_SKIP_GENRE, skipGenres)
@@ -116,6 +127,7 @@ class ScrobblePrefs(context: Context) {
         private const val KEY_CLIENT = "client_details"
         private const val KEY_ELSEWHERE_UI = "show_elsewhere_ui"
         private const val KEY_ELSEWHERE_NOTI = "show_elsewhere_notification"
+        private const val KEY_ELSEWHERE_POLL = "elsewhere_poll_seconds"
         private const val KEY_AMOLED = "amoled"
         private const val KEY_SKIP_ARTIST = "skip_artists"
         private const val KEY_SKIP_TITLE = "skip_titles"

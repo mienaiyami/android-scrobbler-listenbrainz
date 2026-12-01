@@ -30,6 +30,9 @@ const val MAX_TAG_LENGTH = 64
 /** API root used when the saved root is blank. The client appends endpoint paths. */
 const val DEFAULT_API_ROOT = "https://api.listenbrainz.org"
 
+/** Delay before the next other-device check when the saved interval is blank or not a positive number of seconds. */
+const val DEFAULT_ELSEWHERE_POLL_MS = 30_000L
+
 /** Player name sent with a listen when client details are enabled. */
 const val MEDIA_PLAYER = "Poweramp"
 
@@ -243,6 +246,41 @@ fun normalizeToken(raw: String): String {
  * Normalizes an API root so later calls can append paths.
  * A root that already ends in the submit path is trimmed, because the other calls use the same host.
  */
+/**
+ * Website address for the account that owns [userName].
+ * An API host that starts with `api.` is shown on the site host. Returns null when the name or root cannot form a URL.
+ */
+fun profileUrl(apiRoot: String, userName: String): String? {
+    val name = userName.trim()
+    if (name.isEmpty()) {
+        return null
+    }
+    return try {
+        val parsed = java.net.URI(normalizeApiRoot(apiRoot))
+        val host = parsed.host ?: return null
+        val siteHost = if (host.startsWith("api.")) host.removePrefix("api.") else host
+        val site = java.net.URI(parsed.scheme, parsed.userInfo, siteHost, parsed.port, null, null, null)
+            .toString()
+            .trimEnd('/')
+        val encoded = java.net.URLEncoder.encode(name, Charsets.UTF_8.name())
+        "$site/user/$encoded"
+    } catch (error: Exception) {
+        null
+    }
+}
+
+/**
+ * Other-device check interval from a seconds field.
+ * Blank text and any value that is not a positive number use [DEFAULT_ELSEWHERE_POLL_MS].
+ */
+fun elsewherePollMs(raw: String): Long {
+    val seconds = raw.trim().toLongOrNull()
+    if (seconds == null || seconds <= 0L) {
+        return DEFAULT_ELSEWHERE_POLL_MS
+    }
+    return seconds * 1000L
+}
+
 fun normalizeApiRoot(raw: String): String {
     var root = raw.trim().trimEnd('/')
     if (root.isEmpty()) {

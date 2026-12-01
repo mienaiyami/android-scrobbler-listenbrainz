@@ -127,6 +127,12 @@
             android:hint="@string/label_api_root"
             android:inputType="textUri" />
 
+        <Button
+            android:id="@+id/open_profile"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/button_profile" />
+
         <TextView
             android:id="@+id/recent_toggle"
             style="@style/SectionTitle"
@@ -264,6 +270,21 @@
                     android:layout_height="wrap_content"
                     android:text="@string/label_elsewhere_notification" />
 
+                <EditText
+                    android:id="@+id/elsewhere_poll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/label_elsewhere_poll"
+                    android:inputType="number"
+                    android:importantForAutofill="no" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/elsewhere_poll_default"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurface" />
+
                 <Button
                     android:id="@+id/refresh_elsewhere"
                     android:layout_width="match_parent"
@@ -331,6 +352,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/label_amoled" />
+
+        <Button
+            android:id="@+id/open_github"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/button_github" />
 
         <Button
             android:id="@+id/copy_debug"

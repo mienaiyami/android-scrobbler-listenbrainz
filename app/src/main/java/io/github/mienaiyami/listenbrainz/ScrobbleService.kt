@@ -161,6 +161,10 @@ class ScrobbleService : Service() {
                 fetchElsewhere()
                 return
             }
+            ACTION_OPEN_PROFILE -> {
+                openProfile()
+                return
+            }
             ACTION_FEEDBACK -> {
                 sendFeedback(
                     intent.getIntExtra(EXTRA_SCORE, 0),
@@ -358,13 +362,30 @@ class ScrobbleService : Service() {
                 elsewherePlay = found
                 publish()
                 if (shouldRepeatElsewhere()) {
-                    main.postDelayed(elsewherePoll, ELSEWHERE_POLL_MS)
+                    main.postDelayed(elsewherePoll, prefs.elsewherePollMs())
                 }
             }
         }
     }
 
     private val elsewherePoll = Runnable { fetchElsewhere() }
+
+    /** Opens the ListenBrainz profile for the saved token. A failed lookup is shown on the screen. */
+    private fun openProfile() {
+        worker.execute {
+            val target = client.accountProfileUrl()
+            main.post {
+                if (!target.startsWith("http")) {
+                    prefs.setLastStartError(target)
+                    publish()
+                    return@post
+                }
+                val view = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(view)
+            }
+        }
+    }
 
     /** Drops the current play so a stopped player is not shown as the track in progress. */
     private fun clearPlay() {
@@ -447,6 +468,9 @@ class ScrobbleService : Service() {
         /** One other-device fetch for the screen, without starting a repeat. */
         const val ACTION_REFRESH_ELSEWHERE = "io.github.mienaiyami.listenbrainz.REFRESH_ELSEWHERE"
 
+        /** Open the ListenBrainz profile for the saved token. */
+        const val ACTION_OPEN_PROFILE = "io.github.mienaiyami.listenbrainz.OPEN_PROFILE"
+
         /** Love or hate a track already known to this app. [EXTRA_SCORE] is the ListenBrainz feedback score. */
         const val ACTION_FEEDBACK = "io.github.mienaiyami.listenbrainz.FEEDBACK"
 
@@ -468,7 +492,5 @@ class ScrobbleService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val TICK_MS = 1_000L
 
-        /** How often another device's now-playing is refreshed while that switch is on. */
-        private const val ELSEWHERE_POLL_MS = 30_000L
     }
 }

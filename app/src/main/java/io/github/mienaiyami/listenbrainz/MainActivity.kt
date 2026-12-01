@@ -106,6 +106,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<EditText>(R.id.skip_artists).setText(prefs.skipArtists())
         findViewById<EditText>(R.id.skip_titles).setText(prefs.skipTitles())
         findViewById<EditText>(R.id.skip_genres).setText(prefs.skipGenres())
+        findViewById<EditText>(R.id.elsewhere_poll).setText(prefs.elsewherePollRaw())
         populating = false
         renderFolders()
         applySections(ScrobbleLive.snapshot)
@@ -113,7 +114,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun wire() {
         val watch: (android.text.Editable?) -> Unit = { save() }
-        listOf(R.id.token, R.id.api_root, R.id.skip_artists, R.id.skip_titles, R.id.skip_genres).forEach { id ->
+        listOf(
+            R.id.token,
+            R.id.api_root,
+            R.id.elsewhere_poll,
+            R.id.skip_artists,
+            R.id.skip_titles,
+            R.id.skip_genres,
+        ).forEach { id ->
             findViewById<EditText>(id).addTextChangedListener(SimpleTextWatcher(watch))
         }
         findViewById<SwitchCompat>(R.id.enabled).setOnCheckedChangeListener { _, _ -> save() }
@@ -138,6 +146,12 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.hate_elsewhere).setOnClickListener {
             feedback(-1, ScrobbleService.TARGET_ELSEWHERE)
+        }
+        findViewById<Button>(R.id.open_profile).setOnClickListener {
+            startService(Intent(this, ScrobbleService::class.java).setAction(ScrobbleService.ACTION_OPEN_PROFILE))
+        }
+        findViewById<Button>(R.id.open_github).setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.github_repo_url))))
         }
         findViewById<Button>(R.id.refresh_elsewhere).setOnClickListener {
             manualElsewhere = true
@@ -169,6 +183,7 @@ class MainActivity : AppCompatActivity() {
             clientDetails = findViewById<SwitchCompat>(R.id.client_details).isChecked,
             showElsewhereUi = findViewById<SwitchCompat>(R.id.show_elsewhere).isChecked,
             showElsewhereNotification = findViewById<SwitchCompat>(R.id.show_elsewhere_notification).isChecked,
+            elsewherePoll = findViewById<EditText>(R.id.elsewhere_poll).text.toString(),
             skipArtists = findViewById<EditText>(R.id.skip_artists).text.toString(),
             skipTitles = findViewById<EditText>(R.id.skip_titles).text.toString(),
             skipGenres = findViewById<EditText>(R.id.skip_genres).text.toString(),
@@ -229,6 +244,7 @@ class MainActivity : AppCompatActivity() {
         val tokenOk = prefs.token().isNotBlank()
         show(R.id.token_warning, !tokenOk)
         show(R.id.api_root, tokenOk)
+        show(R.id.open_profile, tokenOk)
         show(R.id.recent_toggle, tokenOk)
         show(R.id.recent_body, tokenOk && recentExpanded)
         findViewById<TextView>(R.id.recent_toggle).text = getString(

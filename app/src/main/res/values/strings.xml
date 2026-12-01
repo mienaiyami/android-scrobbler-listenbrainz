@@ -36,10 +36,15 @@
     <string name="action_quit">Quit</string>
     <string name="label_token">ListenBrainz token</string>
     <string name="label_api_root">API root</string>
+    <string name="button_profile">Open ListenBrainz profile</string>
+    <string name="button_github">Open GitHub repository</string>
+    <string name="github_repo_url" translatable="false">https://github.com/mienaiyami/listenbrainz-android</string>
     <string name="label_enabled">Submit listens</string>
     <string name="label_client_details">Send player and client names</string>
     <string name="label_elsewhere">Show other devices</string>
     <string name="label_elsewhere_notification">Show other devices in the notification</string>
+    <string name="label_elsewhere_poll">Other device poll seconds</string>
+    <string name="elsewhere_poll_default">Empty uses 30 seconds.</string>
     <string name="button_refresh_elsewhere">Refresh other devices</string>
     <string name="elsewhere_line">Elsewhere: %1$s - %2$s (%3$s)</string>
     <string name="elsewhere_line_no_source">Elsewhere: %1$s - %2$s</string>
