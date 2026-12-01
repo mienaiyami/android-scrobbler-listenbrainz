@@ -18,4 +18,6 @@ local.properties
 /app/src/main/jniLibs
 .toolchain/
 /temp/
+*.keystore
+*.jks
 .cursor/

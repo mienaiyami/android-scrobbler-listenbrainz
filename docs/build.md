@@ -26,4 +26,4 @@ Delete `.toolchain/`. That removes the JDK, the SDK, and the Gradle cache. `loca
 
 ## What this environment cannot check
 
-Unit tests and `assembleDebug` run here. A live Poweramp listen does not. The phone checks are in [scrobbling.md](scrobbling.md).
+Unit tests and `assembleDebug` run here. A live Poweramp listen does not. The phone checks are in [scrobbling.md](scrobbling.md). A tagged release is built on GitHub, as described in [release.md](release.md).

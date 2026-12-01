@@ -29,3 +29,4 @@ The script downloads a portable JDK 17 and the Android command-line SDK into `.t
 - [docs/poweramp.md](docs/poweramp.md) - broadcasts this app depends on
 - [docs/listenbrainz.md](docs/listenbrainz.md) - API calls, headers, and the token
 - [docs/decisions.md](docs/decisions.md) - choices that are easy to undo by accident
+- [docs/release.md](docs/release.md) - version numbers and the GitHub release that builds the APK
