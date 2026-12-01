@@ -1,10 +1,17 @@
-# mienaiyami listenbrainz
+# listenbrainz-android
 
-Submits music you play in Poweramp to [ListenBrainz](https://listenbrainz.org). The notification names the track and says why a listen was submitted, cached, or skipped.
+Android app that submits what you play to [ListenBrainz](https://listenbrainz.org). Poweramp is the player it supports now. Another player can be added later. The notification names the track and says why a listen was submitted, cached, or skipped.
 
 Music files are only read, to attach tags that are already there. The app does not write tags and does not use Poweramp ratings.
 
 Application id: `io.github.mienaiyami.listenbrainz`.
+
+## Screens
+
+<img src="docs/screenshots/screen.png" alt="Main screen while a track is submitted" width="270">
+<img src="docs/screenshots/other-devices.png" alt="Another device playing, with love and hate" width="270">
+<img src="docs/screenshots/notification-playing.png" alt="Notification with love, hate, and skip" width="270">
+<img src="docs/screenshots/notification-other-devices.png" alt="Notification showing another device playing" width="270">
 
 ## Build
 

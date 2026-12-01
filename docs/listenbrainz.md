@@ -5,7 +5,7 @@ Default API root: `https://api.listenbrainz.org`. The debug screen can replace i
 Every request sends:
 
 - `Authorization: Token <token>`
-- `User-Agent: mienaiyami-listenbrainz/<version> ( https://github.com/mienaiyami )`
+- `User-Agent: mienaiyami-listenbrainz/<version> ( https://github.com/mienaiyami/listenbrainz-android )`
 - `Content-Type: application/json` on posts
 
 Calls from this client are one at a time, with at least a second between them.

@@ -1,6 +1,6 @@
 # Scrobbling
 
-The service listens for Poweramp, counts played time, and submits a listen when the rules below pass. The notification and the main screen show the same decision. Copy debug puts that decision, the path, and the last HTTP status on the clipboard. It does not include the token.
+This Android app listens for Poweramp, counts played time, and submits a listen when the rules below pass. The notification and the main screen show the same decision. Copy debug puts that decision, the path, and the last HTTP status on the clipboard. It does not include the token.
 
 ## When a listen is sent
 
