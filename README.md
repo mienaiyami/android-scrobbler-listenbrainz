@@ -1,6 +1,6 @@
-# listenbrainz-android
+# android-scrobbler-listenbrainz
 
-Android app that submits what you play to [ListenBrainz](https://listenbrainz.org). Poweramp is the player it supports now. Another player can be added later. The notification names the track and says why a listen was submitted, cached, or skipped.
+Unofficial Android app that submits what you play to [ListenBrainz](https://listenbrainz.org). It is not affiliated with MetaBrainz or ListenBrainz. Poweramp is the player it supports now. Another player can be added later. The notification names the track and says why a listen was submitted, cached, or skipped.
 
 Music files are only read, to attach tags that are already there. The app does not write tags and does not use Poweramp ratings.
 

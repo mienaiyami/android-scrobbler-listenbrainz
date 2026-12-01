@@ -63,7 +63,7 @@ jobs:
             exit 1
           fi
           version="${GITHUB_REF_NAME#v}"
-          dest="listenbrainz-android-${version}.apk"
+          dest="android-scrobbler-listenbrainz-${version}.apk"
           cp "$src" "$dest"
           echo "path=$dest" >> "$GITHUB_OUTPUT"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"

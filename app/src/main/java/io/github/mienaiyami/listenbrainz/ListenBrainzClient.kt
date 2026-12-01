@@ -257,7 +257,7 @@ class ListenBrainzClient(
 
     /** User-Agent ListenBrainz asks clients to send, including a contact URL. */
     private fun userAgent(): String {
-        return "mienaiyami-listenbrainz/$versionName ( https://github.com/mienaiyami/listenbrainz-android )"
+        return "mienaiyami-listenbrainz/$versionName ( https://github.com/mienaiyami/android-scrobbler-listenbrainz )"
     }
 
     private fun execute(request: Request): HttpResult {

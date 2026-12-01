@@ -38,7 +38,7 @@
     <string name="label_api_root">API root</string>
     <string name="button_profile">Open ListenBrainz profile</string>
     <string name="button_github">Open GitHub repository</string>
-    <string name="github_repo_url" translatable="false">https://github.com/mienaiyami/listenbrainz-android</string>
+    <string name="github_repo_url" translatable="false">https://github.com/mienaiyami/android-scrobbler-listenbrainz</string>
     <string name="label_enabled">Submit listens</string>
     <string name="label_client_details">Send player and client names</string>
     <string name="label_elsewhere">Show other devices</string>

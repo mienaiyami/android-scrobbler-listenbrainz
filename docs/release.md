@@ -1,6 +1,6 @@
 # Release
 
-A GitHub release is an installable APK for this Android app. The first cut is `0.1.0` (`versionCode` 3). There is no store listing.
+A GitHub release is an installable APK for this unofficial Android app. The first cut is `0.1.0` (`versionCode` 3). There is no store listing.
 
 A commit on `master` does not publish a release. Pushing a version tag `v*` runs [`.github/workflows/release.yml`](../.github/workflows/release.yml). That workflow runs the unit tests, builds an APK, and publishes a GitHub release. The release body starts with the full commit SHA and which signature the APK used, then GitHub's generated notes from the commits since the previous tag.
 
@@ -17,8 +17,8 @@ A key is only for keeping one signature across GitHub builds, so a later APK can
 Create it once:
 
 ```powershell
-keytool -genkeypair -v -keystore listenbrainz-android.keystore -alias listenbrainz -keyalg RSA -keysize 2048 -validity 10000
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("listenbrainz-android.keystore")) | Set-Clipboard
+keytool -genkeypair -v -keystore android-scrobbler-listenbrainz.keystore -alias listenbrainz -keyalg RSA -keysize 2048 -validity 10000
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("android-scrobbler-listenbrainz.keystore")) | Set-Clipboard
 ```
 
 Keep the `.keystore` file somewhere private. `*.keystore` is gitignored.
@@ -52,4 +52,4 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The workflow uploads `listenbrainz-android-0.1.0.apk` on the release page. Install that file on the phone.
+The workflow uploads `android-scrobbler-listenbrainz-<version>.apk` on the release page. Install that file on the phone.

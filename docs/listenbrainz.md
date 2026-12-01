@@ -1,11 +1,13 @@
 # ListenBrainz
 
+This app is an unofficial client. It is not affiliated with MetaBrainz or ListenBrainz.
+
 Default API root: `https://api.listenbrainz.org`. The debug screen can replace it with another compatible root. If the saved value ends in `/1/submit-listens`, that suffix is removed so the other calls still use the same host.
 
 Every request sends:
 
 - `Authorization: Token <token>`
-- `User-Agent: mienaiyami-listenbrainz/<version> ( https://github.com/mienaiyami/listenbrainz-android )`
+- `User-Agent: mienaiyami-listenbrainz/<version> ( https://github.com/mienaiyami/android-scrobbler-listenbrainz )`
 - `Content-Type: application/json` on posts
 
 Calls from this client are one at a time, with at least a second between them.
