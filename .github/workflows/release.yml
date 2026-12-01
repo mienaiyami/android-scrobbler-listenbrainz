@@ -1,5 +1,6 @@
 name: Release
 
+# A release is published only when a version tag is pushed. Commits on master do not publish one.
 on:
   push:
     tags:
@@ -90,9 +91,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          args=(--title "${GITHUB_REF_NAME}" --notes-file release-notes.md)
-          case "$version" in
-            0.*) args+=(--prerelease) ;;
-          esac
-          gh release create "${GITHUB_REF_NAME}" "${args[@]}" "${{ steps.apk.outputs.path }}"
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file release-notes.md "${{ steps.apk.outputs.path }}"

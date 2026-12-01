@@ -1,8 +1,8 @@
 # Release
 
-A GitHub release is an installable APK for this Android app. The first cut is `0.1.0` (`versionCode` 3). It is a pre-release because the app is not fully tested and is not shipped outside GitHub. There is no store listing.
+A GitHub release is an installable APK for this Android app. The first cut is `0.1.0` (`versionCode` 3). There is no store listing.
 
-Pushing a tag `v*` runs [`.github/workflows/release.yml`](../.github/workflows/release.yml). That workflow runs the unit tests, builds an APK, and publishes a GitHub release. The release body starts with the full commit SHA and which signature the APK used, then GitHub's generated notes from the commits since the previous tag. A `0.*` tag is marked as a pre-release.
+A commit on `master` does not publish a release. Pushing a version tag `v*` runs [`.github/workflows/release.yml`](../.github/workflows/release.yml). That workflow runs the unit tests, builds an APK, and publishes a GitHub release. The release body starts with the full commit SHA and which signature the APK used, then GitHub's generated notes from the commits since the previous tag.
 
 ## Without a signing key
 
